@@ -343,30 +343,27 @@ function openAiTool(name) {
   });
   showToolPopup(name,content,true);
 }
-// Each link on the Bài 6 overview starts a section. Keep all its sheets together.
 function openSection(target, label) {
   const content = document.createElement('div');
   content.className = 'section-sheets';
-  const nextSection = lesson[0].links.find(link => link[4] > target);
-  const end = nextSection ? nextSection[4] : lesson.length+1;
-  for (let i=target; i<end; i++) {
-    const page = lesson[i-1];
-    const image = new Image();
-    image.width = 1440;
-    image.height = page.height;
-    image.alt = page.name+'. '+page.text;
-    image.draggable = false;
-    image.onerror = () => {
-      const fallback = document.createElement('a');
-      fallback.href = download.href+'#page='+i;
-      fallback.target = '_blank';
-      fallback.rel = 'noopener';
-      fallback.textContent = 'Mở '+page.name+' trong PDF Bài 6';
-      image.replaceWith(fallback);
-    };
-    image.src = 'baitap/6-'+i+'.webp';
-    content.append(image);
-  }
+  // PDF pages 3 and 4 repeat section 2. Page 4 uses the wording shown in the portfolio.
+  const sheet = target === 3 ? 4 : target;
+  const page = lesson[sheet-1];
+  const image = new Image();
+  image.width = 1440;
+  image.height = page.height;
+  image.alt = label+'. '+page.text;
+  image.draggable = false;
+  image.onerror = () => {
+    const fallback = document.createElement('a');
+    fallback.href = download.href+'#page='+sheet;
+    fallback.target = '_blank';
+    fallback.rel = 'noopener';
+    fallback.textContent = 'Mở '+label+' trong PDF Bài 6';
+    image.replaceWith(fallback);
+  };
+  image.src = 'baitap/6-'+sheet+'.webp';
+  content.append(image);
   showToolPopup(label,content,true);
 }
 function setToolZoom(enlarged, x = toolPreview.clientWidth/2, y = toolPreview.clientHeight/2) {
@@ -485,13 +482,7 @@ function drawPage(index, img, offset) {
       if (number !== 4) shortcuts.append(makeLink(target,label,anchor));
     }
   }
-  previous.disabled = index === 1;
-  overview.disabled = index === 1;
-  next.disabled = index === lesson.length;
-  picker.value = index;
-  counter.textContent = 'Trang '+index+' / '+lesson.length;
-  dialog.style.setProperty('--progress',index/lesson.length*100+'%');
-  dialog.querySelector('#report-title').textContent = 'Bài '+number+' · '+page.name;
+  updatePageNavigation(index);
   reader.scrollTo(0,offset*pages.offsetWidth/1440);
   if (document.activeElement === document.body || document.activeElement.disabled) reader.focus({preventScroll:true});
   if (index < lesson.length) {
@@ -500,6 +491,50 @@ function drawPage(index, img, offset) {
     preload.src = 'baitap/'+number+'-'+(index+1)+'.webp';
   }
 }
+function updatePageNavigation(index) {
+  previous.disabled = index === 1;
+  overview.disabled = index === 1;
+  next.disabled = index === lesson.length;
+  picker.value = index;
+  counter.textContent = 'Trang '+index+' / '+lesson.length;
+  dialog.style.setProperty('--progress',index/lesson.length*100+'%');
+  dialog.querySelector('#report-title').textContent = 'Bài '+number+' · '+lesson[index-1].name;
+  const labels = [
+    [previous, number === 2 && index === 3 ? 'Bảng trước' : 'Trang trước'],
+    [next, number === 2 && index === 2 ? 'Bảng sau' : 'Trang sau']
+  ];
+  for (const [button, label] of labels) {
+    button.querySelector('span').textContent = label;
+    button.setAttribute('aria-label', label);
+  }
+}
+
+// The two evaluation sheets share their heading, background and notes.
+function updateEvaluationTable(index, img) {
+  const base = pages.firstElementChild;
+  let overlay = pages.querySelector('.evaluation-table');
+  if (!overlay) {
+    overlay = img;
+    overlay.dataset.page = String(index);
+    overlay.className = 'evaluation-table';
+    overlay.setAttribute('aria-hidden', 'true');
+    pages.append(overlay);
+  }
+  const showOverlay = Number(overlay.dataset.page) === index;
+  const opacity = showOverlay ? 1 : 0;
+  if (!reducedMotion.matches && overlay.animate) {
+    const from = overlay.getAnimations().length ? getComputedStyle(overlay).opacity : 1 - opacity;
+    overlay.getAnimations().forEach(animation => animation.cancel());
+    overlay.animate([{opacity: from}, {opacity}], {duration: 220, easing: 'ease-out'});
+  }
+  overlay.style.opacity = opacity;
+  base.alt = img.alt;
+  position = index;
+  reader.removeAttribute('aria-busy');
+  updatePageNavigation(index);
+  if (document.activeElement === document.body || document.activeElement.disabled) reader.focus({preventScroll:true});
+}
+
 async function showPage(index,offset = 0) {
   if (number === 1 || !dialog.open || !lesson[index-1] || index === position) return;
   const id = ++request;
@@ -515,7 +550,9 @@ async function showPage(index,offset = 0) {
     if (id !== request || !dialog.open) return;
     drawPage(index,img,offset);
   };
-  if (!position || pager.hidden) paint();
+  if (number === 2 && position >= 2 && index >= 2 && img.naturalWidth && pages.firstElementChild instanceof HTMLImageElement) {
+    updateEvaluationTable(index, img);
+  } else if (!position || pager.hidden) paint();
   else if (document.startViewTransition && !reducedMotion.matches) flipPage('report',index < position,paint);
   else {
     const backward = index < position;

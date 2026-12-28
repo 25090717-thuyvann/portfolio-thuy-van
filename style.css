@@ -144,6 +144,13 @@ dialog::backdrop{background:#230717ac;backdrop-filter:blur(5px)}
 .reader{overflow:auto;overscroll-behavior:contain;outline-offset:-4px;min-height:0;background:#f9e6e9;position:relative;overflow-anchor:none}
 #pages{position:relative;width:100%;background:var(--cream)}
 #pages>img{width:100%;height:100%;cursor:zoom-in;user-select:none}
+/* Bounds of the printed table inside lesson 2's 1440 × 810 sheets. */
+#pages > .evaluation-table {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(15.4% 39.8% 7.8% 5.45%);
+  pointer-events: none;
+}
 #pages.zoomed{width:max(165%,1060px)}
 #pages.zoomed>img{cursor:zoom-out}
 #pages>a{position:absolute;inset:0;display:grid;place-content:center;text-decoration:underline}
